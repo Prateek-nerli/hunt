@@ -88,8 +88,7 @@
         #shield {
             position: absolute;
             z-index: 9999;
-            /* Slightly visible red background to show it's blocking rgba(255, 0, 0, 0.2)*/
-            background-color:none;
+            background-color: transparent;
             cursor: pointer; /* Changed to pointer to indicate it's clickable for password */
         }
 
@@ -386,7 +385,7 @@
             hintTimeout = setTimeout(() => {
                 // Re-enable shield
                 shield.style.pointerEvents = 'auto';
-                shield.style.backgroundColor = 'rgba(255, 0, 0, 0.2)';
+                shield.style.backgroundColor = 'transparent';
                 hintTimer.style.display = 'none';
             }, 10000);
         }
