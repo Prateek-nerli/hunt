@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Think to Escape - Treasure Hunt</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: sans-serif;
+        }
+
+        /* Screens */
+        #start-screen, #blackout-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: #000;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20000;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #blackout-screen {
+            display: none;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            color: #ff4444;
+        }
+
+        p {
+            margin-bottom: 30px;
+            font-size: 1.1rem;
+            color: #ccc;
+        }
+
+        .action-btn {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        .action-btn:hover {
+            background: #ff6666;
+        }
+
+        /* Game Container */
+        #game-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: none; /* Hidden until started */
+            background-color: #000;
+        }
+
+        #game-frame {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        #shield {
+            position: absolute;
+            z-index: 9999;
+            /* Slightly visible red background to show it's blocking rgba(255, 0, 0, 0.2)*/
+            background-color:none;
+            cursor: pointer; /* Changed to pointer to indicate it's clickable for password */
+        }
+
+        /* Custom Alert & Prompt Modals */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 29999;
+        }
+
+        .custom-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            color: white;
+            padding: 25px 40px;
+            border-radius: 12px;
+            border: 1px solid #ff4444;
+            z-index: 30000;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            min-width: 300px;
+        }
+
+        .custom-modal p {
+            margin-bottom: 20px;
+            color: #fff;
+        }
+
+        .custom-modal input[type="password"], .custom-modal input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            border: 1px solid #555;
+            background: #222;
+            color: #fff;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        .custom-modal .btn-group {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .custom-modal button {
+            padding: 10px 25px;
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+
+        .custom-modal button:hover {
+            background: #ff6666;
+        }
+
+        .custom-modal button.cancel-btn {
+            background: #555;
+        }
+
+        .custom-modal button.cancel-btn:hover {
+            background: #777;
+        }
+        
+        #hint-timer {
+            display: none;
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 68, 68, 0.9);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            z-index: 10000;
+            font-size: 1.2rem;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Start Screen -->
+    <div id="start-screen">
+        <h1>Think to Escape</h1>
+        <p>This Treasure Hunt requires Fullscreen mode to prevent cheating.</p>
+        <button id="start-btn" class="action-btn">Start Treasure Hunt</button>
+    </div>
+
+    <!-- Blackout Screen (Shown on resize/exit fullscreen) -->
+    <div id="blackout-screen">
+        <h1>Game Paused</h1>
+        <p>Fullscreen was exited or the screen was resized.<br>Hints must remain hidden.</p>
+        <button id="resume-btn" class="action-btn">Resume in Fullscreen</button>
+    </div>
+
+    <!-- Game Container -->
+    <div id="game-container">
+        <iframe id="game-frame" src="https://www.crazygames.com/embed/think-to-escape" allow="gamepad *;"></iframe>
+        <div id="shield"></div>
+    </div>
+    
+    <!-- Timer Display -->
+    <div id="hint-timer">Hint unlocked: <span id="time-left">10</span>s</div>
+
+    <!-- Modal Overlay -->
+    <div id="modal-overlay" class="modal-overlay"></div>
+
+    <!-- Custom Alert Modal -->
+    <div id="custom-alert" class="custom-modal">
+        <p id="custom-alert-text"></p>
+        <button onclick="closeAlert()">OK</button>
+    </div>
+
+    <!-- Custom Prompt Modal -->
+    <div id="custom-prompt" class="custom-modal">
+        <p>Enter password to unlock hint:</p>
+        <input type="password" id="prompt-input" placeholder="Password">
+        <div class="btn-group">
+            <button onclick="submitPrompt()">Submit</button>
+            <button class="cancel-btn" onclick="closePrompt()">Cancel</button>
+        </div>
+    </div>
+
+    <script>
+        const startScreen = document.getElementById('start-screen');
+        const blackoutScreen = document.getElementById('blackout-screen');
+        const gameContainer = document.getElementById('game-container');
+        const startBtn = document.getElementById('start-btn');
+        const resumeBtn = document.getElementById('resume-btn');
+        
+        const gameFrame = document.getElementById('game-frame');
+        const shield = document.getElementById('shield');
+        
+        const modalOverlay = document.getElementById('modal-overlay');
+        const customAlert = document.getElementById('custom-alert');
+        const customAlertText = document.getElementById('custom-alert-text');
+        
+        const customPrompt = document.getElementById('custom-prompt');
+        const promptInput = document.getElementById('prompt-input');
+        
+        const hintTimer = document.getElementById('hint-timer');
+        const timeLeftSpan = document.getElementById('time-left');
+
+        const HINT_PASSWORD = "90-9";
+        const MAX_HINTS = 2;
+
+        // --- Fullscreen & Resize Logic ---
+
+        function requestFullscreen() {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().catch(err => console.error(err));
+            } else if (elem.webkitRequestFullscreen) { /* Safari */
+                elem.webkitRequestFullscreen().catch(err => console.error(err));
+            } else if (elem.msRequestFullscreen) { /* IE11 */
+                elem.msRequestFullscreen().catch(err => console.error(err));
+            }
+        }
+
+        startBtn.addEventListener('click', requestFullscreen);
+        resumeBtn.addEventListener('click', requestFullscreen);
+
+        function isFullscreen() {
+            return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+        }
+
+        function handleFullscreenChange() {
+            if (isFullscreen()) {
+                startScreen.style.display = 'none';
+                blackoutScreen.style.display = 'none';
+                gameContainer.style.display = 'block';
+                gameContainer.style.visibility = 'visible';
+                // Force shield recalculation
+                prevWidth = 0;
+                prevHeight = 0;
+            } else {
+                gameContainer.style.display = 'none';
+                blackoutScreen.style.display = 'flex';
+            }
+        }
+
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+        document.addEventListener('msfullscreenchange', handleFullscreenChange);
+
+        // Instantly black out on resize
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            if (gameContainer.style.display === 'block') {
+                // Instantly hide the game contents to prevent seeing hints during layout shift
+                gameContainer.style.visibility = 'hidden';
+                
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    // If we are still in fullscreen after resizing (e.g., orientation change), show it again
+                    if (isFullscreen()) {
+                        gameContainer.style.visibility = 'visible';
+                    } else {
+                        // Otherwise, the fullscreenchange event will catch it, but just in case:
+                        handleFullscreenChange();
+                    }
+                }, 300);
+            }
+        });
+
+        // --- Alert & Prompt Logic ---
+
+        function showAlert(message) {
+            customAlertText.innerText = message;
+            modalOverlay.style.display = 'block';
+            customAlert.style.display = 'block';
+        }
+
+        function closeAlert() {
+            modalOverlay.style.display = 'none';
+            customAlert.style.display = 'none';
+        }
+
+        function showPrompt() {
+            promptInput.value = '';
+            modalOverlay.style.display = 'block';
+            customPrompt.style.display = 'block';
+            promptInput.focus();
+        }
+
+        function closePrompt() {
+            modalOverlay.style.display = 'none';
+            customPrompt.style.display = 'none';
+        }
+
+        function submitPrompt() {
+            const val = promptInput.value;
+            closePrompt();
+            
+            if (val === HINT_PASSWORD) {
+                unlockHint();
+            } else {
+                showAlert("Incorrect password.");
+            }
+        }
+
+        // Allow pressing Enter to submit password
+        promptInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                submitPrompt();
+            }
+        });
+
+        // --- Hint Logic ---
+
+        let hintInterval;
+        let hintTimeout;
+
+        function unlockHint() {
+            // Increment hints used
+            let hintsUsed = parseInt(localStorage.getItem('hintsUsed') || '0', 10);
+            hintsUsed++;
+            localStorage.setItem('hintsUsed', hintsUsed);
+
+            // Disable shield
+            shield.style.pointerEvents = 'none';
+            shield.style.backgroundColor = 'transparent'; // Make it fully invisible while unlocked
+            
+            // Show timer
+            let timeLeft = 10;
+            timeLeftSpan.innerText = timeLeft;
+            hintTimer.style.display = 'block';
+
+            clearInterval(hintInterval);
+            clearTimeout(hintTimeout);
+
+            hintInterval = setInterval(() => {
+                timeLeft--;
+                timeLeftSpan.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(hintInterval);
+                }
+            }, 1000);
+
+            hintTimeout = setTimeout(() => {
+                // Re-enable shield
+                shield.style.pointerEvents = 'auto';
+                shield.style.backgroundColor = 'rgba(255, 0, 0, 0.2)';
+                hintTimer.style.display = 'none';
+            }, 10000);
+        }
+
+        // Shield click handler
+        shield.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            let hintsUsed = parseInt(localStorage.getItem('hintsUsed') || '0', 10);
+            
+            if (hintsUsed >= MAX_HINTS) {
+                showAlert("You have already used all available hints.");
+            } else {
+                showPrompt();
+            }
+        });
+
+        // --- Shield Positioning Logic ---
+
+        let prevWidth = 0;
+        let prevHeight = 0;
+
+        function updateShieldPosition() {
+            if (gameContainer.style.display === 'block' && gameContainer.style.visibility !== 'hidden') {
+                const rect = gameFrame.getBoundingClientRect();
+                
+                if (rect.width !== prevWidth || rect.height !== prevHeight) {
+                    prevWidth = rect.width;
+                    prevHeight = rect.height;
+
+                    const shieldLeft = rect.width * 0.00;
+                    const shieldTop = rect.height * 0.15;
+                    const shieldWidth = rect.width * 0.12;
+                    const shieldHeight = rect.height * 0.20;
+
+                    shield.style.left = `${rect.left + shieldLeft}px`;
+                    shield.style.top = `${rect.top + shieldTop}px`;
+                    shield.style.width = `${shieldWidth}px`;
+                    shield.style.height = `${shieldHeight}px`;
+                }
+            }
+            requestAnimationFrame(updateShieldPosition);
+        }
+
+        requestAnimationFrame(updateShieldPosition);
+
+        // --- Security Features ---
+
+        const blockedKeyCombos = new Set([
+            'F12',
+            'Ctrl+Shift+I',
+            'Ctrl+Shift+C',
+            'Ctrl+Shift+J',
+            'Ctrl+U',
+            'Meta+Alt+I',
+            'Meta+Alt+C',
+            'Meta+Alt+J',
+            'Meta+U'
+        ]);
+
+        function buildComboKey(e) {
+            const parts = [];
+            if (e.ctrlKey) parts.push('Ctrl');
+            if (e.shiftKey) parts.push('Shift');
+            if (e.altKey) parts.push('Alt');
+            if (e.metaKey) parts.push('Meta');
+            parts.push(e.key.length === 1 ? e.key.toUpperCase() : e.key);
+            return parts.join('+');
+        }
+
+        function blockDevtoolsAccess(e) {
+            const combo = buildComboKey(e);
+            if (blockedKeyCombos.has(combo)) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                return false;
+            }
+            return true;
+        }
+
+        document.addEventListener('contextmenu', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            return false;
+        }, true);
+
+        const keyEvents = ['keydown', 'keypress', 'keyup'];
+        const keyTargets = [window, document, document.documentElement, document.body];
+        keyTargets.forEach((target) => {
+            if (!target) return;
+            keyEvents.forEach((eventName) => {
+                target.addEventListener(eventName, blockDevtoolsAccess, true);
+            });
+        });
+
+        function isDevtoolsOpen() {
+            const widthGap = window.outerWidth - window.innerWidth;
+            const heightGap = window.outerHeight - window.innerHeight;
+            return widthGap > 160 || heightGap > 160;
+        }
+
+        function enforceDevtoolsBlock() {
+            if (isDevtoolsOpen()) {
+                gameContainer.style.display = 'none';
+                blackoutScreen.style.display = 'flex';
+            }
+        }
+
+        setInterval(enforceDevtoolsBlock, 500);
+
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden && gameContainer.style.display === 'block') {
+                setTimeout(() => {
+                    showAlert("Warning: Tab switching is monitored during this Treasure Hunt!");
+                }, 100);
+            }
+        });
+    </script>
+</body>
+</html>

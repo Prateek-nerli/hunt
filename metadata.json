@@ -1,0 +1,5 @@
+{
+  "name": "Think to Escape - Treasure Hunt",
+  "description": "An embedded version of Think to Escape with disabled hints and security features for a treasure hunt.",
+  "requestFramePermissions": []
+}
